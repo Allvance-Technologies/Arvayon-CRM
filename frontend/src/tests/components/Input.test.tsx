@@ -22,14 +22,14 @@ describe('Input Component', () => {
         render(<Input label="Email" required />);
         const asterisk = screen.getByText('*');
         expect(asterisk).toBeInTheDocument();
-        expect(asterisk).toHaveClass('text-red-500');
+        expect(asterisk).toHaveClass('text-red-700');
     });
 
     it('displays error message and changes border color', () => {
         render(<Input error="Invalid email address" placeholder="Email" />);
         const errorMessage = screen.getByText(/invalid email address/i);
         expect(errorMessage).toBeInTheDocument();
-        expect(errorMessage).toHaveClass('text-red-600');
+        expect(errorMessage).toHaveClass('text-red-700');
         
         const input = screen.getByPlaceholderText(/email/i);
         expect(input).toHaveClass('border-red-500');
@@ -39,7 +39,7 @@ describe('Input Component', () => {
         render(<Input helperText="We will never share your email" />);
         const helper = screen.getByText(/we will never share your email/i);
         expect(helper).toBeInTheDocument();
-        expect(helper).toHaveClass('text-gray-500');
+        expect(helper).toHaveClass('text-gray-600');
     });
 
     it('does not display helper text when there is an error', () => {

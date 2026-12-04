@@ -21,7 +21,8 @@ class SavedFilterController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'entity_type' => 'required|in:Lead,Project,Task,Invoice',
-            'filters' => 'required|array',
+            'filter_config' => 'required|array',
+            'is_default' => 'sometimes|boolean',
         ]);
 
         $validated['user_id'] = auth()->id();
@@ -44,7 +45,8 @@ class SavedFilterController extends Controller
 
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
-            'filters' => 'sometimes|array',
+            'filter_config' => 'sometimes|array',
+            'is_default' => 'sometimes|boolean',
         ]);
 
         $savedFilter->update($validated);

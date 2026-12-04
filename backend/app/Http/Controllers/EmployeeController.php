@@ -168,7 +168,7 @@ class EmployeeController extends Controller
     public function tasks($id)
     {
         // Get tasks assigned to this user
-        $tasks = Task::with(['project', 'assignedTo'])
+        $tasks = Task::with(['project', 'assignedUser'])
                     ->where('assigned_to', $id)
                     ->orderBy('due_date', 'asc')
                     ->paginate(10);

@@ -3,7 +3,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useLeadStore } from '../../stores/leadStore';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { leadService } from '../../services/leadService';
-import api from '../../services/api';
 
 const TABS = ['Overview', 'Activity', 'Notes'] as const;
 type Tab = typeof TABS[number];
@@ -19,14 +18,6 @@ const STATUS_COLORS: Record<string, string> = {
   Lost: 'bg-red-500',
 };
 
-const PLAN_TYPES = ['Basic', 'Standard', 'Premium'];
-const SERVICE_CATEGORIES = [
-  'Floor Plan Design', 'Working Drawing', 'Elevation Design', '3D Exterior WalkThru',
-  'Structural Design', 'Electrical Layout', 'Plumbing Layout', 'Interior Concept Design',
-  'Interior Detail Drawing', 'Interior WalkThru', 'BOQ & Estimation', 'Site Visit - Local',
-  'PMC Consultancy', 'Full Construction (Turnkey)'
-];
-
 export const LeadDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -35,7 +26,6 @@ export const LeadDetail: React.FC = () => {
   const [note, setNote] = useState('');
   const [activities, setActivities] = useState<any[]>([]);
   const [converting, setConverting] = useState(false);
-  const [users, setUsers] = useState<any[]>([]);
 
   // Document Generation State
   const [proposalData, setProposalData] = useState({ plan: 'Basic', service: 'Floor Plan Design', notes: '' });
@@ -51,9 +41,6 @@ export const LeadDetail: React.FC = () => {
     style: 'Modern',
     locationLink: ''
   });
-  const [genProposalId, setGenProposalId] = useState<number | null>(null);
-  const [genQuoteId, setGenQuoteId] = useState<number | null>(null);
-  const [isGeneratingDoc, setIsGeneratingDoc] = useState(false);
 
   // Initialize data from currentLead
   useEffect(() => {
@@ -67,7 +54,7 @@ export const LeadDetail: React.FC = () => {
             notes: parsed.raw || ''
           });
         } else if (currentLead.first_call) {
-          setProposalData(prev => ({ ...prev, notes: currentLead.first_call }));
+          setProposalData(prev => ({ ...prev, notes: currentLead.first_call || '' }));
         }
 
         if (currentLead.second_call && currentLead.second_call.startsWith('{')) {
@@ -85,7 +72,7 @@ export const LeadDetail: React.FC = () => {
             locationLink: parsed.site_location_link || currentLead.site_location_link || ''
           });
         } else if (currentLead.second_call) {
-          setQuoteData(prev => ({ ...prev, notes: currentLead.second_call }));
+          setQuoteData(prev => ({ ...prev, notes: currentLead.second_call || '' }));
         }
       } catch (e) {
         console.error("Failed to parse call data", e);
@@ -93,112 +80,12 @@ export const LeadDetail: React.FC = () => {
     }
   }, [currentLead]);
 
-  const handleGenerateProposal = async () => {
-    setIsGeneratingDoc(true);
-    try {
-      // 1. Update Lead with structured first_call data
-      const firstCallJson = JSON.stringify({
-        raw: proposalData.notes,
-        consultancy_plan: proposalData.plan,
-        primary_service: proposalData.service,
-        unit_quantity: quoteData.unitQuantity // Carry over if exists
-      });
-      
-      await leadService.update(parseInt(id!), { 
-        ...currentLead,
-        first_call: firstCallJson 
-      });
-
-      // 2. Generate Proposal
-      const res = await api.post('/proposals', {
-        lead_id: parseInt(id!),
-        status: 'Draft',
-        client_name: currentLead.company_name || currentLead.contact_person,
-        project_location: currentLead.location || '',
-        title: `${proposalData.plan} Plan - ${proposalData.service} for ${currentLead.company_name}`,
-        content: `Plan: ${proposalData.plan}\nService: ${proposalData.service}\nNotes: ${proposalData.notes}`
-      });
-      setGenProposalId(res.data.id);
-      fetchLead(parseInt(id!)); // Refresh lead data
-    } catch (err: any) {
-      alert('Error: ' + (err.response?.data?.message || err.message));
-    } finally {
-      setIsGeneratingDoc(false);
-    }
-  };
-
-  const handleGenerateQuote = async () => {
-    setIsGeneratingDoc(true);
-    try {
-      // 1. Update Lead with structured second_call data
-      const secondCallJson = JSON.stringify({
-        raw: quoteData.notes,
-        primary_service: quoteData.service,
-        unit_quantity: quoteData.unitQuantity,
-        project_name: quoteData.projectName,
-        floors: quoteData.floors,
-        complexity: quoteData.complexity,
-        start_date: quoteData.startDate,
-        plot_dimensions: quoteData.plotDimensions,
-        architectural_style: quoteData.style,
-        site_location_link: quoteData.locationLink
-      });
-
-      await leadService.update(parseInt(id!), {
-        ...currentLead,
-        second_call: secondCallJson,
-        project_name: quoteData.projectName,
-        start_date: quoteData.startDate,
-        area: quoteData.unitQuantity,
-        floors: quoteData.floors,
-        complexity: quoteData.complexity,
-        plot_dimensions: quoteData.plotDimensions,
-        architectural_style: quoteData.style,
-        site_location_link: quoteData.locationLink,
-        budget: currentLead.budget || currentLead.estimated_value // Ensure budget is preserved
-      });
-
-      // 2. Generate Quote
-      const value = Number(currentLead.budget || currentLead.estimated_value || 0);
-      const res = await api.post('/quotes', {
-        lead_id: parseInt(id!),
-        status: 'Draft',
-        quote_number: 'QT-' + Math.floor(Date.now() / 1000),
-        tax_percent: 0,
-        subtotal: value,
-        tax: 0,
-        total_amount: value,
-        notes: `Unit Quantity: ${quoteData.unitQuantity}\n` + quoteData.notes,
-        items: [{
-          description: `${quoteData.service} - Quantity: ${quoteData.unitQuantity}`,
-          quantity: quoteData.unitQuantity,
-          unit_price: value,
-          total: value
-        }]
-      });
-      setGenQuoteId(res.data.id);
-      fetchLead(parseInt(id!)); // Refresh lead data
-    } catch (err: any) {
-      alert('Error: ' + (err.response?.data?.message || err.message));
-    } finally {
-      setIsGeneratingDoc(false);
-    }
-  };
-
   useEffect(() => {
     if (id) { 
       fetchLead(parseInt(id)); 
       fetchActivities(); 
-      fetchUsers();
     }
   }, [id]);
-
-  const fetchUsers = async () => {
-    try {
-      const res = await api.get('/users');
-      setUsers(res.data.data || res.data || []);
-    } catch { }
-  };
 
   const fetchActivities = async () => {
     try {
@@ -220,13 +107,6 @@ export const LeadDetail: React.FC = () => {
   const handleStatusChange = async (newStatus: string) => {
     try {
       await leadService.updateLeadStatus(parseInt(id!), newStatus);
-      fetchLead(parseInt(id!));
-    } catch { }
-  };
-
-  const handleUpdatePlanning = async (data: any) => {
-    try {
-      await leadService.update(parseInt(id!), { ...currentLead, ...data });
       fetchLead(parseInt(id!));
     } catch { }
   };
@@ -284,9 +164,9 @@ export const LeadDetail: React.FC = () => {
               </div>
               <p className="text-sm text-gray-500">{currentLead.contact_person}</p>
               <div className="flex items-center gap-3 mt-2">
-                {currentLead.budget && (
+                {currentLead.estimated_value && (
                   <span className="text-xs text-gray-600 font-semibold bg-gray-100 px-2 py-0.5 rounded">
-                    ₹{Number(currentLead.budget).toLocaleString('en-IN')}
+                    ₹{Number(currentLead.estimated_value).toLocaleString('en-IN')}
                   </span>
                 )}
                 <span className={`text-xs font-bold px-2.5 py-0.5 rounded text-white ${STATUS_COLORS[currentLead.status] || 'bg-gray-500'}`}>
@@ -429,22 +309,9 @@ export const LeadDetail: React.FC = () => {
                       {proposalData.notes || 'No discussion notes recorded.'}
                     </div>
                     
-                    {genProposalId ? (
-                       <div className="space-y-3">
-                          <div className="flex items-center gap-2 text-emerald-600 font-bold text-[10px] uppercase">
-                             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
-                             Proposal Generated
-                          </div>
-                          <div className="flex gap-2">
-                             <button onClick={() => window.open(`/#/proposals/${genProposalId}/print`, '_blank')} className="flex-1 py-1.5 bg-gray-50 text-gray-600 text-[10px] font-bold rounded border border-gray-100 hover:bg-gray-100 uppercase">View Document</button>
-                             <button onClick={() => window.open(`/#/proposals/${genProposalId}/print?download=true`, '_blank')} className="flex-1 py-1.5 bg-gray-50 text-gray-600 text-[10px] font-bold rounded border border-gray-100 hover:bg-gray-100 uppercase">Download PDF</button>
-                          </div>
-                       </div>
-                    ) : (
-                       <div className="py-2 px-3 bg-gray-50 rounded-lg text-[10px] font-bold text-gray-400 uppercase text-center border border-gray-100">
-                          Proposal Pending
-                       </div>
-                    )}
+                    <div className="py-2 px-3 bg-gray-50 rounded-lg text-[10px] font-bold text-gray-400 uppercase text-center border border-gray-100">
+                       Proposal Pending
+                    </div>
                   </div>
 
                   {/* Second Call Status Card */}
@@ -457,22 +324,9 @@ export const LeadDetail: React.FC = () => {
                       {quoteData.notes || 'No technical notes recorded.'}
                     </div>
                     
-                    {genQuoteId ? (
-                       <div className="space-y-3">
-                          <div className="flex items-center gap-2 text-indigo-600 font-bold text-[10px] uppercase">
-                             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
-                             Quotation Finalized
-                          </div>
-                          <div className="flex gap-2">
-                             <button onClick={() => window.open(`/#/quotes/${genQuoteId}/print`, '_blank')} className="flex-1 py-1.5 bg-gray-50 text-gray-600 text-[10px] font-bold rounded border border-gray-100 hover:bg-gray-100 uppercase">View Quote</button>
-                             <button onClick={() => window.open(`/#/quotes/${genQuoteId}/print?download=true`, '_blank')} className="flex-1 py-1.5 bg-gray-50 text-gray-600 text-[10px] font-bold rounded border border-gray-100 hover:bg-gray-100 uppercase">Download PDF</button>
-                          </div>
-                       </div>
-                    ) : (
-                       <div className="py-2 px-3 bg-gray-50 rounded-lg text-[10px] font-bold text-gray-400 uppercase text-center border border-gray-100">
-                          Quotation Pending
-                       </div>
-                    )}
+                    <div className="py-2 px-3 bg-gray-50 rounded-lg text-[10px] font-bold text-gray-400 uppercase text-center border border-gray-100">
+                       Quotation Pending
+                    </div>
                   </div>
                 </div>
               </div>

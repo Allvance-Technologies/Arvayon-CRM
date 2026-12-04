@@ -13,13 +13,11 @@ export const ProjectDetail: React.FC = () => {
     const { currentProject, loading, fetchProject } = useProjectStore();
     const [activeTab, setActiveTab] = useState<Tab>('Overview');
     const [milestones, setMilestones] = useState<any[]>([]);
-    const [documents, setDocuments] = useState<any[]>([]);
 
     useEffect(() => {
         if (id) {
             fetchProject(parseInt(id));
             fetchMilestones();
-            fetchDocuments();
         }
     }, [id]);
 
@@ -27,12 +25,6 @@ export const ProjectDetail: React.FC = () => {
         try { 
             const r = await projectService.getMilestones(parseInt(id!)); 
             setMilestones(r.data.data || r.data || []); 
-        } catch { }
-    };
-    const fetchDocuments = async () => {
-        try { 
-            const r = await projectService.getDocuments(parseInt(id!)); 
-            setDocuments(r.data.data || r.data || []); 
         } catch { }
     };
     const handleStatusChange = async (s: string) => {
@@ -163,7 +155,7 @@ export const ProjectDetail: React.FC = () => {
                                             { label: 'Planned Start', value: (currentProject as any).start_date, icon: '📅' },
                                             { label: 'Target Completion', value: (currentProject as any).end_date, icon: '🏁' },
                                             { label: 'Project Manager', value: currentProject.project_manager?.name || 'Unassigned', icon: '👤' },
-                                            { label: 'Lead Reference', value: `LEAD-${currentProject.lead_id}`, icon: '🔗' },
+                                            { label: 'Lead Reference', value: (currentProject as any).lead_id ? `LEAD-${(currentProject as any).lead_id}` : '—', icon: '🔗' },
                                         ].map((item, idx) => (
                                             <div key={idx} className="p-5 bg-gray-50 rounded-2xl border border-gray-100 flex items-center gap-4">
                                                 <span className="text-xl">{item.icon}</span>

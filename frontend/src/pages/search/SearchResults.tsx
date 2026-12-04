@@ -10,7 +10,7 @@ interface SearchResultGroup {
     leads?: any[];
     projects?: any[];
     tasks?: any[];
-    invoices?: any[];
+    documents?: any[];
 }
 
 export const SearchResults: React.FC = () => {
@@ -19,6 +19,7 @@ export const SearchResults: React.FC = () => {
     const navigate = useNavigate();
     const [results, setResults] = useState<SearchResultGroup>({});
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
 
     useEffect(() => {
         if (query) {
@@ -28,20 +29,22 @@ export const SearchResults: React.FC = () => {
 
     const fetchResults = async (q: string) => {
         setLoading(true);
+        setError('');
         try {
             const response = await searchService.search(q);
             setResults(response.data || {});
-        } catch (error) {
-            console.error('Search failed', error);
+        } catch {
+            setError('Search could not be completed. Check your connection and try again.');
+        } finally {
+            setLoading(false);
         }
-        setLoading(false);
     };
 
     const totalResults =
         (results.leads?.length || 0) +
         (results.projects?.length || 0) +
         (results.tasks?.length || 0) +
-        (results.invoices?.length || 0);
+        (results.documents?.length || 0);
 
     if (loading) return <div className="p-8 flex justify-center"><LoadingSpinner /></div>;
 
@@ -56,7 +59,16 @@ export const SearchResults: React.FC = () => {
 
             {!query && (
                 <Card className="p-8 text-center">
-                    <p className="text-gray-500">Enter a search term to find leads, projects, tasks, and invoices.</p>
+                    <p className="text-gray-500">Enter a search term to find leads, projects, tasks, and documents.</p>
+                </Card>
+            )}
+
+            {error && (
+                <Card className="flex flex-col gap-3 border-red-200 bg-red-50 p-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between" role="alert">
+                    <span>{error}</span>
+                    <button type="button" onClick={() => void fetchResults(query)} className="min-h-10 font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700">
+                        Retry search
+                    </button>
                 </Card>
             )}
 
@@ -69,19 +81,20 @@ export const SearchResults: React.FC = () => {
                     </div>
                     <div className="divide-y">
                         {results.leads.map((lead: any) => (
-                            <div
+                            <button
+                                type="button"
                                 key={lead.id}
-                                className="py-3 flex items-center justify-between cursor-pointer hover:bg-gray-50 px-2 rounded transition-colors"
+                                className="flex w-full items-center justify-between rounded px-2 py-3 text-left transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                                 onClick={() => navigate(`/leads/${lead.id}`)}
                             >
                                 <div>
-                                    <p className="font-medium text-gray-900">{lead.name}</p>
+                                    <p className="font-medium text-gray-900">{lead.company_name || lead.name}</p>
                                     <p className="text-sm text-gray-500">{lead.email}</p>
                                 </div>
                                 <Badge variant={lead.status === 'Won' ? 'success' : lead.status === 'Lost' ? 'danger' : 'info'}>
                                     {lead.status}
                                 </Badge>
-                            </div>
+                            </button>
                         ))}
                     </div>
                 </Card>
@@ -96,19 +109,20 @@ export const SearchResults: React.FC = () => {
                     </div>
                     <div className="divide-y">
                         {results.projects.map((project: any) => (
-                            <div
+                            <button
+                                type="button"
                                 key={project.id}
-                                className="py-3 flex items-center justify-between cursor-pointer hover:bg-gray-50 px-2 rounded transition-colors"
+                                className="flex w-full items-center justify-between rounded px-2 py-3 text-left transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                                 onClick={() => navigate(`/projects/${project.id}`)}
                             >
                                 <div>
-                                    <p className="font-medium text-gray-900">{project.name}</p>
-                                    <p className="text-sm text-gray-500">{project.client?.name || 'No client'}</p>
+                                    <p className="font-medium text-gray-900">{project.lead?.project_name || project.name}</p>
+                                    <p className="text-sm text-gray-500">{project.client?.company_name || 'No client'}</p>
                                 </div>
                                 <Badge variant={project.status === 'Completed' ? 'success' : project.status === 'In Progress' ? 'info' : 'default'}>
                                     {project.status}
                                 </Badge>
-                            </div>
+                            </button>
                         ))}
                     </div>
                 </Card>
@@ -123,9 +137,10 @@ export const SearchResults: React.FC = () => {
                     </div>
                     <div className="divide-y">
                         {results.tasks.map((task: any) => (
-                            <div
+                            <button
+                                type="button"
                                 key={task.id}
-                                className="py-3 flex items-center justify-between cursor-pointer hover:bg-gray-50 px-2 rounded transition-colors"
+                                className="flex w-full items-center justify-between rounded px-2 py-3 text-left transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                                 onClick={() => navigate(`/tasks/${task.id}/edit`)}
                             >
                                 <div>
@@ -135,33 +150,35 @@ export const SearchResults: React.FC = () => {
                                 <Badge variant={task.priority === 'High' ? 'danger' : task.priority === 'Medium' ? 'warning' : 'default'}>
                                     {task.priority}
                                 </Badge>
-                            </div>
+                            </button>
                         ))}
                     </div>
                 </Card>
             )}
 
-            {/* Invoices */}
-            {results.invoices && results.invoices.length > 0 && (
+            {/* Documents */}
+            {results.documents && results.documents.length > 0 && (
                 <Card className="p-6">
                     <div className="flex items-center space-x-2 mb-4">
                         <FileText className="w-5 h-5 text-yellow-500" />
-                        <h2 className="text-lg font-semibold text-gray-900">Invoices ({results.invoices.length})</h2>
+                        <h2 className="text-lg font-semibold text-gray-900">Documents ({results.documents.length})</h2>
                     </div>
                     <div className="divide-y">
-                        {results.invoices.map((invoice: any) => (
-                            <div
-                                key={invoice.id}
-                                className="py-3 flex items-center justify-between cursor-pointer hover:bg-gray-50 px-2 rounded transition-colors"
-                                onClick={() => navigate(`/invoices/${invoice.id}/edit`)}
-                            >
+                        {results.documents.map((document: any) => (
+                            <div key={document.id} className="flex items-center justify-between gap-3 rounded px-2 py-3 hover:bg-gray-50">
                                 <div>
-                                    <p className="font-medium text-gray-900">INV-{String(invoice.id).padStart(4, '0')}</p>
-                                    <p className="text-sm text-gray-500">${parseFloat(invoice.total_amount).toFixed(2)}</p>
+                                    <p className="font-medium text-gray-900">{document.name}</p>
+                                    <p className="text-sm text-gray-500">{document.project?.name || 'Project document'}</p>
                                 </div>
-                                <Badge variant={invoice.status === 'Paid' ? 'success' : invoice.status === 'Overdue' ? 'danger' : 'warning'}>
-                                    {invoice.status}
-                                </Badge>
+                                {document.project?.id && (
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate(`/projects/${document.project.id}`)}
+                                        className="min-h-10 shrink-0 rounded-md px-2 text-sm font-semibold text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                                    >
+                                        Open project
+                                    </button>
+                                )}
                             </div>
                         ))}
                     </div>

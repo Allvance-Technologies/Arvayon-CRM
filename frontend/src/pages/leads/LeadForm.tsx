@@ -24,29 +24,34 @@ const leadSchema = z.object({
 type LeadFormData = z.infer<typeof leadSchema>;
 
 // A reusable styled field wrapper
-const Field = ({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: React.ReactNode }) => (
-    <div>
-        <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
-            {label}{required && <span className="text-red-500 ml-0.5">*</span>}
-        </label>
-        {children}
-        {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
-    </div>
-);
+const Field = ({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: React.ReactNode }) => {
+    const id = React.useId();
+    const hasControl = React.isValidElement(children) && ['input', 'select', 'textarea'].includes(String(children.type));
+    const control = hasControl
+        ? React.cloneElement(children as React.ReactElement<any>, {
+            id,
+            required: required || undefined,
+            'aria-invalid': error ? true : undefined,
+            'aria-describedby': error ? `${id}-error` : undefined,
+        })
+        : children;
+
+    return (
+        <div>
+            <label htmlFor={hasControl ? id : undefined} className="block text-sm font-medium text-gray-800 mb-1.5">
+                {label}{required && <span className="text-red-700 ml-1">*</span>}
+            </label>
+            {control}
+            {error && <p id={`${id}-error`} role="alert" className="text-sm text-red-700 mt-1">{error}</p>}
+        </div>
+    );
+};
 
 const inputCls = (hasError?: boolean) =>
     `w-full px-3 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 transition-all ${hasError
         ? 'border-red-300 focus:ring-red-500/20 focus:border-red-400'
         : 'border-gray-200 focus:ring-blue-500/20 focus:border-blue-400'
     }`;
-
-const PLAN_TYPES = ['Basic', 'Standard', 'Premium'];
-const SERVICE_CATEGORIES = [
-    'Floor Plan Design', 'Working Drawing', 'Elevation Design', '3D Exterior WalkThru',
-    'Structural Design', 'Electrical Layout', 'Plumbing Layout', 'Interior Concept Design',
-    'Interior Detail Drawing', 'Interior WalkThru', 'BOQ & Estimation', 'Site Visit - Local',
-    'PMC Consultancy', 'Full Construction (Turnkey)'
-];
 
 export default function LeadForm() {
     const { id } = useParams();
@@ -59,7 +64,7 @@ export default function LeadForm() {
     
     const [proposalPlan, setProposalPlan] = useState('Basic');
     const [proposalService, setProposalService] = useState('Floor Plan Design');
-    const [quoteService, setQuoteService] = useState('Floor Plan Design');
+    const quoteService = 'Floor Plan Design';
     const [quoteUnitQuantity, setQuoteUnitQuantity] = useState<number>(1);
     const [generatingDoc, setGeneratingDoc] = useState<'proposal' | 'quote' | null>(null);
     const [proposalId, setProposalId] = useState<number | null>(null);
@@ -133,7 +138,7 @@ export default function LeadForm() {
         setError(null);
         setSubmitLoading(true);
         try {
-            const submissionData = { ...data };
+            const submissionData: any = { ...data };
             submissionData.first_call = JSON.stringify({
                 raw: data.first_call || '',
                 consultancy_plan: proposalPlan,
@@ -257,7 +262,7 @@ export default function LeadForm() {
                 </div>
             )}
 
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={handleSubmit((data) => onSubmit(data))} className="space-y-4">
                 <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-5">
                     <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wide mb-5 flex items-center gap-2">
                         <div className="w-5 h-5 bg-blue-600 rounded flex items-center justify-center">

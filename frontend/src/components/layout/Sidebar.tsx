@@ -15,6 +15,11 @@ interface NavItem {
   subItems?: SubNavItem[]
 }
 
+interface SidebarProps {
+  mobileOpen: boolean
+  onClose: () => void
+}
+
 const navigation: NavItem[] = [
   {
     name: 'Dashboard', href: '/',
@@ -29,6 +34,15 @@ const navigation: NavItem[] = [
     name: 'Projects', href: '/projects',
     icon: <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" /></svg>,
     roles: ['Admin', 'Architect', 'Sales'],
+  },
+  {
+    name: 'Tasks', href: '/tasks',
+    icon: <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>,
+  },
+  {
+    name: 'Clients', href: '/clients',
+    icon: <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v1h8v-1zM16 14a3 3 0 013 3v1h-3v-1a5.97 5.97 0 00-.75-2.906A3 3 0 0116 14z" /></svg>,
+    roles: ['Admin', 'Manager', 'Sales', 'Accounts'],
   },
   {
     name: 'Billing',
@@ -66,11 +80,11 @@ const navigation: NavItem[] = [
   {
     name: 'Payroll', href: '/payroll',
     icon: <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4"><path d="M4 4a2 2 0 00-2 2v1h16V6a2 2 0 00-2-2H4z" /><path fillRule="evenodd" d="M18 9H2v5a2 2 0 002 2h12a2 2 0 002-2V9zM4 13a1 1 0 011-1h1a1 1 0 110 2H5a1 1 0 01-1-1zm5-1a1 1 0 100 2h1a1 1 0 100-2H9z" clipRule="evenodd" /></svg>,
-    roles: ['Admin', 'Accounts'],
+    roles: ['Admin'],
   },
 ]
 
-export default function Sidebar() {
+export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
   const location = useLocation()
   const { user } = useAuthStore()
 
@@ -92,10 +106,22 @@ export default function Sidebar() {
     href ? (href === '/' ? location.pathname === '/' : location.pathname.startsWith(href)) : false
 
   return (
-    <div
-      className="flex flex-col w-56 flex-shrink-0 crm-sidebar print:hidden"
-      style={{ background: 'var(--crm-sidebar)', minHeight: '100vh' }}
-    >
+    <>
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={onClose}
+          className="fixed inset-0 z-30 bg-slate-950/50 md:hidden"
+        />
+      )}
+      <aside
+        id="primary-navigation"
+        className={`crm-sidebar print:hidden fixed inset-y-0 left-0 z-40 flex w-64 flex-shrink-0 flex-col transition-transform duration-200 md:static md:z-auto md:w-56 md:translate-x-0 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+        style={{ background: 'var(--crm-sidebar)', minHeight: '100vh' }}
+      >
       {/* Logo */}
       <div className="px-5 py-5 border-b border-white/10">
         <div className="flex items-center gap-3">
@@ -112,7 +138,7 @@ export default function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 py-4 overflow-y-auto">
+      <nav aria-label="Primary navigation" className="flex-1 py-4 overflow-y-auto">
         <div className="px-3 mb-2">
           <p className="text-[10px] font-semibold text-blue-300/60 uppercase tracking-widest px-2 mb-1">
             Main Menu
@@ -131,7 +157,9 @@ export default function Sidebar() {
               <div key={item.name}>
                 {hasSub ? (
                   <button
+                    type="button"
                     onClick={() => toggleMenu(item.name)}
+                    aria-expanded={!!isOpen}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 ${active || isOpen
                       ? 'bg-white/10 text-white'
                       : 'text-slate-400 hover:bg-white/5 hover:text-white'
@@ -148,6 +176,8 @@ export default function Sidebar() {
                 ) : (
                   <Link
                     to={item.href!}
+                    onClick={onClose}
+                    aria-current={active ? 'page' : undefined}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 ${active
                       ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/30'
                       : 'text-slate-400 hover:bg-white/5 hover:text-white'
@@ -164,7 +194,9 @@ export default function Sidebar() {
                       <Link
                         key={sub.name}
                         to={sub.href}
-                        className={`block px-3 py-2 rounded-lg text-xs font-medium transition-all duration-150 ${isActive(sub.href)
+                        onClick={onClose}
+                        aria-current={isActive(sub.href) ? 'page' : undefined}
+                        className={`block min-h-10 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150 ${isActive(sub.href)
                           ? 'bg-blue-600/20 text-blue-300'
                           : 'text-slate-400 hover:bg-white/5 hover:text-white'
                           }`}
@@ -192,6 +224,7 @@ export default function Sidebar() {
           </div>
         </div>
       </div>
-    </div>
+      </aside>
+    </>
   )
 }

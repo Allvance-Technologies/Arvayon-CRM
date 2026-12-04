@@ -112,4 +112,21 @@ return [
 
     'password_timeout' => 10800,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Bootstrap Administrator
+    |--------------------------------------------------------------------------
+    |
+    | Credentials used to create the first administrator account on a fresh
+    | install (only when the users table is empty). Override via environment.
+    | Prefer a strong DEFAULT_ADMIN_PASSWORD in production.
+    |
+    */
+
+    'bootstrap_admin' => [
+        'username' => env('DEFAULT_ADMIN_USER', 'admin'),
+        'email' => env('DEFAULT_ADMIN_EMAIL', 'admin@arvayon.com'),
+        'password' => env('DEFAULT_ADMIN_PASSWORD', 'admin123'),
+    ],
+
 ];

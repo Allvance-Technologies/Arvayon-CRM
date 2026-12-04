@@ -24,7 +24,7 @@ export const TaskList: React.FC = () => {
   const { tasks, loading, fetchTasks, fetchMyTasks } = useTaskStore();
   const [view, setView] = useState<'my' | 'all' | 'calendar'>('my');
   const [filters, setFilters] = useState({ search: '', status: '', priority: '' });
-  const [calDate, setCalDate] = useState(new Date(2026, 2, 1)); // March 2026
+  const [calDate, setCalDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 
   useEffect(() => {
     if (view === 'my') fetchMyTasks();
@@ -190,11 +190,17 @@ export const TaskList: React.FC = () => {
                     const sc = STATUS_COLORS[t.status] || STATUS_COLORS['Pending'];
                     const isOverdue = t.due_date && new Date(t.due_date) < new Date() && t.status !== 'Completed';
                     return (
-                      <tr key={t.id} className={`hover:bg-blue-50/30 cursor-pointer transition-colors ${isOverdue ? 'bg-red-50/20' : ''}`} onClick={() => navigate(`/tasks/${t.id}/edit`)}>
+                      <tr key={t.id} className={`hover:bg-blue-50/30 transition-colors ${isOverdue ? 'bg-red-50/20' : ''}`}>
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
                             <div title={t.priority} className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: pc.dot }}></div>
-                            <p className={`font-medium text-gray-800 ${t.status === 'Completed' ? 'line-through text-gray-400' : ''}`}>{t.title}</p>
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/tasks/${t.id}/edit`)}
+                              className={`text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${t.status === 'Completed' ? 'line-through text-gray-500' : 'text-gray-900 hover:text-blue-700'}`}
+                            >
+                              {t.title}
+                            </button>
                           </div>
                         </td>
                         <td className="px-5 py-3.5 text-sm text-gray-600">{t.project?.name || '—'}</td>

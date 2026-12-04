@@ -66,8 +66,8 @@ const SortableLeadItem = ({ id, lead, col, onClick }: { id: number; lead: any; c
       </div>
       <p className="text-[10px] text-gray-400 truncate mb-2">{lead.contact_person}</p>
       <div className="flex items-center justify-between">
-        {lead.budget ? (
-          <span className="text-[10px] font-bold text-gray-600">₹{Number(lead.budget).toLocaleString('en-IN')}</span>
+        {lead.estimated_value ? (
+          <span className="text-[10px] font-bold text-gray-600">₹{Number(lead.estimated_value).toLocaleString('en-IN')}</span>
         ) : <span />}
         {lead.assigned_to?.name && (
           <div className="w-5 h-5 rounded-full bg-indigo-100 flex items-center justify-center text-[9px] font-bold text-indigo-700" title={lead.assigned_to.name}>

@@ -47,6 +47,8 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::post('/leads/{lead}/notes', [App\Http\Controllers\LeadController::class, 'addNote']);
     Route::get('/leads/{lead}/activities', [App\Http\Controllers\LeadController::class, 'getActivities']);
     Route::post('/leads/{lead}/score', [App\Http\Controllers\LeadController::class, 'triggerScoring']);
+    Route::post('/leads/{lead}/convert', [App\Http\Controllers\LeadController::class, 'convert']);
+    Route::post('/leads/{lead}/proposal', [App\Http\Controllers\LeadController::class, 'generateProposal']);
     
     // Projects
     Route::apiResource('projects', App\Http\Controllers\ProjectController::class);
@@ -93,6 +95,7 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     // AI Feedback
     Route::post('/ai-feedback', [App\Http\Controllers\AIFeedbackController::class, 'store']);
     Route::get('/ai-feedback/metrics', [App\Http\Controllers\AIFeedbackController::class, 'metrics']);
+    Route::post('/ai-feedback/outcome', [App\Http\Controllers\AIFeedbackController::class, 'recordActualOutcome']);
     
     // User Management (Admin only)
     Route::middleware('role:Admin')->group(function () {

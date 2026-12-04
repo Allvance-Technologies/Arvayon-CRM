@@ -23,7 +23,6 @@ class CheckRole
         if (!in_array($userRole, $allowedRoles)) {
             return response()->json([
                 'message' => 'Forbidden. You do not have permission to access this resource.',
-                'debug_role' => $request->user()->role, // Temporary debug info
             ], 403);
         }
 

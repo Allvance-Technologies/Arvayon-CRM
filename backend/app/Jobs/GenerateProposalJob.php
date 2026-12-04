@@ -21,7 +21,8 @@ class GenerateProposalJob implements ShouldQueue
 
     public function __construct(
         public Lead $lead,
-        public ?string $requirements = null
+        public ?string $requirements = null,
+        public ?int $createdBy = null
     ) {}
 
     public function handle(AIService $aiService): void
@@ -36,7 +37,7 @@ class GenerateProposalJob implements ShouldQueue
                 'estimated_value' => $this->lead->estimated_value,
                 'status' => 'Draft',
                 'ai_generated' => true,
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => $this->createdBy ?? $this->lead->created_by ?? 1,
             ]);
 
             Log::info('Proposal generated successfully', [

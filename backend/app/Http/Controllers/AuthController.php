@@ -11,68 +11,47 @@ class AuthController extends Controller
 {
     public function login(Request $request)
     {
-        \Log::info('Login attempt:', $request->only('email'));
-
         $request->validate([
-            'email' => 'required',
-            'password' => 'required',
+            'email' => 'required|string',
+            'password' => 'required|string',
         ]);
 
-        $defaultAdminUser = env('DEFAULT_ADMIN_USER', 'admin');
-        $defaultAdminPass = env('DEFAULT_ADMIN_PASSWORD', 'admin123');
-        $defaultAdminEmail = 'admin@arvayon.com';
+        $loginField = filter_var($request->email, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        $user = User::withTrashed()->where($loginField, $request->email)->first();
 
-        // Check for default admin login
-        if (($request->email === $defaultAdminUser || $request->email === $defaultAdminEmail) && $request->password === $defaultAdminPass) {
-            $user = User::withTrashed()
-                ->where('username', 'admin')
-                ->orWhere('email', $defaultAdminEmail)
-                ->first();
+        // First-run bootstrap: create the default admin ONLY when the system has no users yet.
+        // Credentials come from config() (not env()) so they remain valid under config caching.
+        if (!$user && User::withTrashed()->count() === 0) {
+            $adminUsername = config('auth.bootstrap_admin.username');
+            $adminEmail = config('auth.bootstrap_admin.email');
 
-            if (!$user) {
+            if ($request->email === $adminUsername || $request->email === $adminEmail) {
                 $user = User::create([
                     'name' => 'System Administrator',
-                    'username' => 'admin',
-                    'email' => $defaultAdminEmail,
-                    'password' => Hash::make($defaultAdminPass),
+                    'username' => $adminUsername,
+                    'email' => $adminEmail,
+                    'password' => config('auth.bootstrap_admin.password'),
                     'role' => 'Admin',
                     'is_active' => true,
                 ]);
-            } else {
-                if ($user->trashed()) {
-                    $user->restore();
-                }
-                $user->update([
-                    'is_active' => true,
-                    'role' => 'Admin',
-                    'password' => Hash::make($defaultAdminPass), // Ensure password matches env
-                ]);
             }
-        } else {
-            $loginField = filter_var($request->email, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
-            \Log::info('Login field determined:', ['field' => $loginField, 'value' => $request->email]);
+        }
 
-            $user = User::where($loginField, $request->email)->first();
+        if (!$user || !Hash::check($request->password, $user->password)) {
+            \Log::warning('Failed login attempt', ['login' => $request->email]);
+            throw ValidationException::withMessages([
+                'email' => ['The provided credentials are incorrect.'],
+            ]);
+        }
 
-            if (!$user) {
-                \Log::warning('User not found:', ['email' => $request->email]);
-                throw ValidationException::withMessages([
-                    'email' => ['The provided credentials are incorrect.'],
-                ]);
-            }
+        if ($user->trashed()) {
+            $user->restore();
+        }
 
-            if (!Hash::check($request->password, $user->password)) {
-                \Log::warning('Password mismatch for user:', ['email' => $request->email]);
-                throw ValidationException::withMessages([
-                    'email' => ['The provided credentials are incorrect.'],
-                ]);
-            }
-
-            if (!$user->is_active) {
-                throw ValidationException::withMessages([
-                    'email' => ['Your account has been deactivated.'],
-                ]);
-            }
+        if (!$user->is_active) {
+            throw ValidationException::withMessages([
+                'email' => ['Your account has been deactivated.'],
+            ]);
         }
 
         // Update last login

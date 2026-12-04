@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Jobs\GenerateProposalJob;
 use App\Jobs\ScoreLeadJob;
 use App\Models\Activity;
+use App\Models\Client;
 use App\Models\Lead;
+use App\Models\Project;
+use App\Services\ProjectGeneratorService;
 use App\Http\Requests\StoreLeadRequest;
 use App\Http\Requests\UpdateLeadRequest;
 use App\Http\Resources\LeadResource;
@@ -81,7 +84,7 @@ class LeadController extends Controller
 
         $lead->update($validated);
 
-        return response()->json(['data' => $lead]);
+        return new LeadResource($lead);
     }
 
     public function addNote(Request $request, Lead $lead)
@@ -101,7 +104,7 @@ class LeadController extends Controller
 
         Activity::log('note_added', $lead, "Note added to lead");
 
-        return response()->json(['data' => $lead]);
+        return new LeadResource($lead);
     }
 
     public function getActivities(Lead $lead)
@@ -120,6 +123,63 @@ class LeadController extends Controller
 
         return response()->json([
             'message' => 'Lead scoring job queued successfully',
+        ]);
+    }
+
+    public function convert(Lead $lead, ProjectGeneratorService $generator)
+    {
+        if ($lead->project) {
+            return response()->json([
+                'message' => 'Lead has already been converted to a project',
+                'data' => $lead->project,
+            ], 409);
+        }
+
+        $client = Client::firstOrCreate(
+            ['email' => $lead->email],
+            [
+                'company_name' => $lead->company_name,
+                'contact_person' => $lead->contact_person,
+                'phone' => $lead->phone,
+                'industry' => $lead->industry,
+                'address' => $lead->location,
+            ]
+        );
+
+        $project = Project::create([
+            'client_id' => $client->id,
+            'lead_id' => $lead->id,
+            'status' => 'Planning',
+            'estimated_cost' => $lead->estimated_value,
+            'project_manager_id' => $lead->project_manager_id,
+            'area' => $lead->area,
+            'floors' => $lead->floors,
+            'complexity' => $lead->complexity,
+            'plot_dimensions' => $lead->plot_dimensions,
+            'architectural_style' => $lead->architectural_style,
+            'site_location_link' => $lead->site_location_link,
+            'description' => $lead->notes,
+        ]);
+
+        // Auto-generate milestones & tasks and refine the schedule from the lead data.
+        $generator->generateFromLead($lead, $project);
+
+        $lead->update(['status' => 'Won', 'won_date' => now()]);
+
+        Activity::log('lead_converted', $lead, 'Lead converted to project');
+
+        return response()->json([
+            'message' => 'Lead converted to project successfully',
+            'data' => $project->fresh(['client', 'projectManager', 'milestones']),
+        ], 201);
+    }
+
+    public function generateProposal(Lead $lead)
+    {
+        GenerateProposalJob::dispatch($lead, $lead->notes, auth()->id());
+
+        return response()->json([
+            'message' => 'Proposal generation job queued successfully',
         ]);
     }
 

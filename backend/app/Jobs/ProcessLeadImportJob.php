@@ -47,7 +47,7 @@ class ProcessLeadImportJob implements ShouldQueue
                     'email' => 'required|email',
                     'phone' => 'nullable|string|max:50',
                     'industry' => 'nullable|string|max:100',
-                    'budget' => 'nullable|numeric|min:0',
+                    'estimated_value' => 'nullable|numeric|min:0',
                     'source' => 'nullable|string|max:100',
                 ]);
 
@@ -66,9 +66,9 @@ class ProcessLeadImportJob implements ShouldQueue
                     'email' => $data['email'],
                     'phone' => $data['phone'] ?? null,
                     'industry' => $data['industry'] ?? null,
-                    'budget' => $data['budget'] ?? null,
+                    'estimated_value' => $data['estimated_value'] ?? null,
                     'source' => $data['source'] ?? null,
-                    'status' => 'New',
+                    'status' => 'New Lead',
                     'created_by' => $this->userId,
                 ]);
 

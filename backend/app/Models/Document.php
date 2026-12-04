@@ -36,7 +36,7 @@ class Document extends Model
 
     public function getSignedUrl(int $expiresInMinutes = 60): string
     {
-        return env('APP_URL') . \Illuminate\Support\Facades\Storage::disk('public')->url($this->file_path);
+        return rtrim(config('app.url'), '/') . Storage::disk('public')->url($this->file_path);
     }
 
     public function scopeNotDeleted($query)

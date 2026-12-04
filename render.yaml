@@ -8,6 +8,8 @@ services:
         value: production
       - key: APP_DEBUG
         value: false
+      - key: APP_URL
+        sync: false
       - key: DB_CONNECTION
         value: pgsql
       - key: DB_HOST
@@ -22,6 +24,43 @@ services:
         value: file
       - key: SESSION_DRIVER
         value: file
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: APP_KEY
+        sync: false
+
+  - type: worker
+    name: arvayon-queue-worker
+    env: docker
+    plan: starter
+    dockerCommand: php artisan queue:work --verbose --tries=3 --timeout=90
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: false
+      - key: APP_URL
+        sync: false
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_HOST
+        value: dpg-d7rm725ckfvc73a5gc50-a.oregon-postgres.render.com
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_DATABASE
+        value: arvayon_db
+      - key: DB_USERNAME
+        value: arvayon_db_user
+      - key: CACHE_DRIVER
+        value: file
+      - key: SESSION_DRIVER
+        value: file
+      - key: QUEUE_CONNECTION
+        value: database
       - key: DB_PASSWORD
         sync: false
       - key: APP_KEY

@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useProjectStore } from '../../stores/projectStore';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { projectService } from '../../services/projectService';
-import api from '../../services/api';
 
 const TABS = ['Dashboard', 'Milestones', 'Tasks', 'Reports'] as const;
 type Tab = typeof TABS[number];

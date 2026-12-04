@@ -26,7 +26,14 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      useAuthStore.getState().logout()
+      const auth = useAuthStore.getState()
+      // Only react to session expiry, not to a failed login attempt.
+      if (auth.isAuthenticated) {
+        auth.logout()
+      }
+      if (!window.location.hash.includes('/login')) {
+        window.location.hash = '#/login'
+      }
     }
     return Promise.reject(error)
   }

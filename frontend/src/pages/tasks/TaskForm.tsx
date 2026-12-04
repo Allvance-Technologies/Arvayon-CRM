@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { useTaskStore } from '../../stores/taskStore';
 import { taskService } from '../../services/taskService';
 import { useEmployeeStore } from '../../stores/employeeStore';
+import api from '../../services/api';
 
 const taskSchema = z.object({
     title: z.string().min(2, 'Title is required'),
@@ -25,15 +26,28 @@ const PRIORITY_COLORS: Record<string, string> = {
     Urgent: 'bg-red-100 border-red-400 text-red-700',
 };
 
-const Field = ({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: React.ReactNode }) => (
-    <div>
-        <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
-            {label}{required && <span className="text-red-500 ml-0.5">*</span>}
-        </label>
-        {children}
-        {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
-    </div>
-);
+const Field = ({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: React.ReactNode }) => {
+    const id = React.useId();
+    const hasControl = React.isValidElement(children) && ['input', 'select', 'textarea'].includes(String(children.type));
+    const control = hasControl
+        ? React.cloneElement(children as React.ReactElement<any>, {
+            id,
+            required: required || undefined,
+            'aria-invalid': error ? true : undefined,
+            'aria-describedby': error ? `${id}-error` : undefined,
+        })
+        : children;
+
+    return (
+        <div>
+            <label htmlFor={hasControl ? id : undefined} className="mb-1.5 block text-sm font-medium text-gray-800">
+                {label}{required && <span className="ml-1 text-red-700">*</span>}
+            </label>
+            {control}
+            {error && <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-red-700">{error}</p>}
+        </div>
+    );
+};
 
 const inputCls = (hasError?: boolean) =>
     `w-full px-3 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 transition-all ${hasError ? 'border-red-300 focus:ring-red-500/20 focus:border-red-400' : 'border-gray-200 focus:ring-blue-500/20 focus:border-blue-400'
@@ -45,6 +59,8 @@ export default function TaskForm() {
     const isEditing = Boolean(id);
     const { createTask, updateTask } = useTaskStore();
     const { employees, fetchEmployees } = useEmployeeStore();
+    const [projects, setProjects] = useState<any[]>([]);
+    const [projectsLoading, setProjectsLoading] = useState(true);
     const [loading, setLoading] = useState(false);
     const [submitLoading, setSubmitLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -60,6 +76,13 @@ export default function TaskForm() {
     useEffect(() => {
         fetchEmployees();
     }, [fetchEmployees]);
+
+    useEffect(() => {
+        api.get('/projects')
+            .then(response => setProjects(response.data.data || response.data))
+            .catch(() => setError('Projects could not be loaded. You can still create a task without linking a project.'))
+            .finally(() => setProjectsLoading(false));
+    }, []);
 
     useEffect(() => {
         if (isEditing && id) {
@@ -122,7 +145,7 @@ export default function TaskForm() {
             </div>
 
             {error && (
-                <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
+                <div role="alert" className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800">
                     <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 flex-shrink-0 text-red-400"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" /></svg>
                     {error}
                 </div>
@@ -143,8 +166,15 @@ export default function TaskForm() {
                     </Field>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <Field label="Project ID">
-                            <input {...register('project_id')} type="number" placeholder="e.g. 3" className={inputCls()} />
+                        <Field label="Project">
+                            <select {...register('project_id')} disabled={projectsLoading} className={inputCls()}>
+                                <option value="">{projectsLoading ? 'Loading projects…' : 'No project linked'}</option>
+                                {projects.map((project: any) => (
+                                    <option key={project.id} value={project.id}>
+                                        {project.name}{project.client?.company_name ? ` — ${project.client.company_name}` : ''}
+                                    </option>
+                                ))}
+                            </select>
                         </Field>
                         <Field label="Assign To" required error={errors.assigned_to?.message}>
                             <select {...register('assigned_to')} className={inputCls(!!errors.assigned_to)}>
@@ -169,18 +199,19 @@ export default function TaskForm() {
                     {/* Priority Selector — visual cards */}
                     <Field label="Priority" required>
                         <input type="hidden" {...register('priority')} />
-                        <div className="grid grid-cols-4 gap-2 mt-1">
+                        <div role="group" aria-label="Task priority" className="grid grid-cols-2 gap-2 mt-1 sm:grid-cols-4">
                             {(['Low', 'Medium', 'High', 'Urgent'] as const).map(p => (
                                 <button
                                     key={p}
                                     type="button"
+                                    aria-pressed={(watchedPriority || selectedPriority) === p}
                                     onClick={() => { setSelectedPriority(p); setValue('priority', p); }}
                                     className={`py-2.5 text-xs font-bold rounded-lg border-2 transition-all ${(watchedPriority || selectedPriority) === p
                                         ? PRIORITY_COLORS[p] + ' ring-2 ring-offset-1 ring-current'
                                         : 'border-gray-200 text-gray-500 hover:border-gray-300'
                                         }`}
                                 >
-                                    {p === 'Urgent' ? '🔴' : p === 'High' ? '🟠' : p === 'Medium' ? '🔵' : '⚪'} {p}
+                                    {p}
                                 </button>
                             ))}
                         </div>

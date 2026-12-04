@@ -3,6 +3,7 @@ import { useAuthStore } from './stores/authStore'
 import Layout from './components/layout/Layout'
 import Login from './pages/auth/Login'
 import { Dashboard } from './pages/dashboard/Dashboard'
+import { ClientList } from './pages/clients/ClientList'
 import { LeadList } from './pages/leads/LeadList'
 import { LeadDetail } from './pages/leads/LeadDetail'
 import LeadForm from './pages/leads/LeadForm'
@@ -59,6 +60,8 @@ function App() {
         <Route path="leads/:id" element={<LeadDetail />} />
         <Route path="leads/:id/edit" element={<LeadForm />} />
 
+        <Route path="clients" element={<ClientList />} />
+
         <Route path="projects" element={<ProjectList />} />
         <Route path="projects/new" element={<ProjectForm />} />
         <Route path="projects/:id" element={<ProjectDetail />} />
@@ -99,9 +102,9 @@ function App() {
         <Route path="attendance" element={<AttendanceList />} />
       </Route>
 
-      {/* Isolation for high-fidelity printing (No CRM Sidebar/Header) */}
-      <Route path="/quotes/:id/print" element={<QuotePrint />} />
-      <Route path="/proposals/:id/print" element={<ProposalPrint />} />
+      {/* Isolation for high-fidelity printing (No CRM Sidebar/Header) — still auth-guarded */}
+      <Route path="/quotes/:id/print" element={<RequireAuth><QuotePrint /></RequireAuth>} />
+      <Route path="/proposals/:id/print" element={<RequireAuth><ProposalPrint /></RequireAuth>} />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -42,9 +42,20 @@ class SearchController extends Controller
 
     private function searchProjects($query)
     {
-        return Project::where('name', 'like', "%{$query}%")
-            ->orWhere('description', 'like', "%{$query}%")
-            ->with(['client', 'projectManager'])
+        $searchTerm = "%{$query}%";
+
+        return Project::where(function ($builder) use ($searchTerm) {
+            $builder->where('name', 'like', $searchTerm)
+                ->orWhere('description', 'like', $searchTerm)
+                ->orWhereHas('client', function ($clientQuery) use ($searchTerm) {
+                    $clientQuery->where('company_name', 'like', $searchTerm);
+                })
+                ->orWhereHas('lead', function ($leadQuery) use ($searchTerm) {
+                    $leadQuery->where('company_name', 'like', $searchTerm)
+                        ->orWhere('project_name', 'like', $searchTerm);
+                });
+        })
+            ->with(['client', 'lead', 'projectManager'])
             ->limit(10)
             ->get();
     }

@@ -11,7 +11,7 @@ class InvoiceController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Invoice::with(['project', 'payments']);
+        $query = Invoice::with(['project.client', 'payments']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -21,9 +21,31 @@ class InvoiceController extends Controller
             $query->where('project_id', $request->project_id);
         }
 
-        if ($request->has('overdue') && $request->overdue) {
-            $query->where('due_date', '<', now())
-                  ->where('status', '!=', 'Paid');
+        if ($request->filled('search')) {
+            $search = $request->string('search')->toString();
+            $query->where(function ($builder) use ($search) {
+                $builder->where('invoice_number', 'like', "%{$search}%")
+                    ->orWhereHas('project', function ($projectQuery) use ($search) {
+                        $projectQuery->where('name', 'like', "%{$search}%")
+                            ->orWhereHas('client', function ($clientQuery) use ($search) {
+                                $clientQuery->where('company_name', 'like', "%{$search}%");
+                            });
+                    });
+            });
+        }
+
+        $paidAmount = '(SELECT COALESCE(SUM(payments.amount), 0) FROM payments WHERE payments.invoice_id = invoices.id)';
+        if ($request->boolean('overdue')) {
+            $query->whereDate('due_date', '<', today())
+                ->whereNotIn('status', ['Paid', 'Cancelled', 'Draft'])
+                ->whereRaw("invoices.total_amount > {$paidAmount}");
+        }
+
+        if ($request->boolean('paid')) {
+            $query->where(function ($builder) use ($paidAmount) {
+                $builder->where('status', 'Paid')
+                    ->orWhereRaw("invoices.total_amount <= {$paidAmount}");
+            });
         }
 
         return response()->json($query->paginate(15));
@@ -52,7 +74,7 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice)
     {
-        $invoice->load(['project', 'payments']);
+        $invoice->load(['project.client', 'payments']);
         return response()->json(['data' => $invoice]);
     }
 
@@ -109,13 +131,20 @@ class InvoiceController extends Controller
         $startDate = $request->get('start_date', now()->startOfYear());
         $endDate = $request->get('end_date', now());
 
-        $monthlyRevenue = Payment::selectRaw('DATE_FORMAT(payment_date, "%Y-%m") as month, SUM(amount) as revenue')
-            ->whereBetween('payment_date', [$startDate, $endDate])
-            ->groupBy('month')
-            ->orderBy('month')
-            ->get();
+        // Group in PHP for portability across MySQL and PostgreSQL.
+        $payments = Payment::whereBetween('payment_date', [$startDate, $endDate])
+            ->get(['payment_date', 'amount']);
 
-        $totalRevenue = Payment::whereBetween('payment_date', [$startDate, $endDate])->sum('amount');
+        $monthlyRevenue = $payments
+            ->groupBy(fn ($payment) => $payment->payment_date->format('Y-m'))
+            ->map(fn ($group, $month) => [
+                'month' => $month,
+                'revenue' => round((float) $group->sum('amount'), 2),
+            ])
+            ->sortKeys()
+            ->values();
+
+        $totalRevenue = $payments->sum('amount');
         $overdueInvoices = Invoice::where('due_date', '<', now())
             ->where('status', '!=', 'Paid')
             ->count();

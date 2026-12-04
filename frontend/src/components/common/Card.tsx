@@ -1,10 +1,9 @@
 import React from 'react';
 
-interface CardProps {
+interface CardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
   title?: string;
   subtitle?: string;
   children: React.ReactNode;
-  className?: string;
   actions?: React.ReactNode;
 }
 
@@ -14,9 +13,10 @@ export const Card: React.FC<CardProps> = ({
   children,
   className = '',
   actions,
+  ...divProps
 }) => {
   return (
-    <div className={`bg-white rounded-lg shadow-md ${className}`}>
+    <div {...divProps} className={`bg-white rounded-lg shadow-md ${className}`}>
       {(title || actions) && (
         <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
           <div>

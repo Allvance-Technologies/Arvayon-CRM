@@ -8,7 +8,7 @@ import { projectService } from '../../services/projectService';
 import api from '../../services/api';
 
 const projectSchema = z.object({
-    name: z.string().optional(),
+    name: z.string().min(2, 'Project name is required'),
     client_id: z.number().min(1, 'Client is required').or(z.string().regex(/^\d+$/).transform(Number)),
     lead_id: z.number().optional().or(z.string().optional().transform(v => v ? Number(v) : undefined)),
     description: z.string().optional(),
@@ -21,16 +21,30 @@ const projectSchema = z.object({
 });
 type ProjectFormData = z.infer<typeof projectSchema>;
 
-const Field = ({ label, required, error, hint, children }: { label: string; required?: boolean; error?: string; hint?: string; children: React.ReactNode }) => (
-    <div>
-        <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
-            {label}{required && <span className="text-red-500 ml-0.5">*</span>}
-        </label>
-        {children}
-        {hint && !error && <p className="text-xs text-gray-400 mt-1">{hint}</p>}
-        {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
-    </div>
-);
+const Field = ({ label, required, error, hint, children }: { label: string; required?: boolean; error?: string; hint?: string; children: React.ReactNode }) => {
+    const id = React.useId();
+    const hasControl = React.isValidElement(children) && ['input', 'select', 'textarea'].includes(String(children.type));
+    const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+    const control = hasControl
+        ? React.cloneElement(children as React.ReactElement<any>, {
+            id,
+            required: required || undefined,
+            'aria-invalid': error ? true : undefined,
+            'aria-describedby': describedBy,
+        })
+        : children;
+
+    return (
+        <div>
+            <label htmlFor={hasControl ? id : undefined} className="mb-1.5 block text-sm font-medium text-gray-800">
+                {label}{required && <span className="ml-1 text-red-700">*</span>}
+            </label>
+            {control}
+            {hint && !error && <p id={`${id}-hint`} className="mt-1 text-sm text-gray-600">{hint}</p>}
+            {error && <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-red-700">{error}</p>}
+        </div>
+    );
+};
 
 const inputCls = (hasError?: boolean) =>
     `w-full px-3 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 transition-all ${hasError ? 'border-red-300 focus:ring-red-500/20 focus:border-red-400' : 'border-gray-200 focus:ring-blue-500/20 focus:border-blue-400'
@@ -142,24 +156,21 @@ export default function ProjectForm() {
                         Project Information
                     </h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <Field label="Project Name" hint="Leave empty to auto-generate: APBS_ID_CLIENT_LOCATION" error={errors.name?.message}>
-                            <input {...register('name')} placeholder="Auto-generated if empty" className={inputCls(!!errors.name)} />
+                        <Field label="Project Name" required hint="Use a short, recognizable name your team can scan easily." error={errors.name?.message}>
+                            <input {...register('name')} placeholder="e.g. Sunrise Business Park" className={inputCls(!!errors.name)} />
                         </Field>
                         <Field label="Status">
                             <select {...register('status')} className={inputCls()}>
                                 {['Planning', 'In Progress', 'On Hold', 'Completed', 'Cancelled'].map(s => <option key={s} value={s}>{s}</option>)}
                             </select>
                         </Field>
-                        <Field label="Client" required error={errors.client_id?.message}>
+                        <Field label="Client" required error={errors.client_id?.message} hint={clients.length === 0 ? 'No clients found. Add a client from the Clients page before creating a project.' : undefined}>
                             <select {...register('client_id')} className={inputCls(!!errors.client_id)}>
                                 <option value="">— Select Client —</option>
                                 {clients.map((c: any) => (
                                     <option key={c.id} value={c.id}>{c.company_name}{c.contact_person ? ` — ${c.contact_person}` : ''}</option>
                                 ))}
                             </select>
-                            {clients.length === 0 && (
-                                <p className="text-xs text-amber-600 mt-1">⚠️ No clients found. <a href="#" className="underline" onClick={(e) => { e.preventDefault(); navigate('/clients/new'); }}>Add a client first</a>.</p>
-                            )}
                         </Field>
                         <Field label="Lead ID" hint="Optional – if converted from a lead">
                             <input {...register('lead_id')} type="number" placeholder="e.g. 12" className={inputCls()} />

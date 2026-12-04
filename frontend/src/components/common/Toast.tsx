@@ -16,7 +16,7 @@ interface ToastContainerProps {
 
 export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, removeToast }) => {
     return (
-        <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
+        <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2" aria-live="polite" aria-relevant="additions">
             {toasts.map((toast) => (
                 <ToastItem key={toast.id} toast={toast} removeToast={removeToast} />
             ))}
@@ -43,10 +43,10 @@ const ToastItem: React.FC<{ toast: Toast; removeToast: (id: string) => void }> =
     const { icon: Icon, colors } = typeConfig[toast.type];
 
     return (
-        <div className={`flex items-center gap-3 p-4 rounded-lg border shadow-sm max-w-sm w-full font-medium ${colors} transition-all duration-300 animate-in slide-in-from-right-full`}>
+        <div role={toast.type === 'error' ? 'alert' : 'status'} className={`flex items-center gap-3 p-4 rounded-lg border shadow-sm max-w-sm w-full font-medium ${colors} transition-all duration-300 animate-in slide-in-from-right-full`}>
             <Icon className="w-5 h-5 shrink-0" />
             <span className="flex-1 text-sm">{toast.message}</span>
-            <button onClick={() => removeToast(toast.id)} className="shrink-0 p-1 hover:bg-black/5 rounded-md transition-colors">
+            <button type="button" aria-label="Dismiss notification" onClick={() => removeToast(toast.id)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
                 <X className="w-4 h-4" />
             </button>
         </div>

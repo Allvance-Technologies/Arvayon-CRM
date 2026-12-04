@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeadStore } from '../../stores/leadStore';
 import { LeadKanban } from '../../components/leads/LeadKanban';
+import api from '../../services/api';
 
 const STATUS_COLORS: Record<string, string> = {
   'New Lead': 'bg-blue-100 text-blue-700',
@@ -19,14 +20,24 @@ const STATUS_COLORS: Record<string, string> = {
 export const LeadList: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { leads, loading, fetchLeads, deleteLead } = useLeadStore();
+  const { leads, loading, error, fetchLeads, deleteLead } = useLeadStore();
+  const [team, setTeam] = useState<any[]>([]);
   const [viewMode, setViewMode] = useState<'table' | 'kanban'>(
     searchParams.get('view') === 'kanban' ? 'kanban' : 'table'
   );
-  const [filters, setFilters] = useState({ search: '', status: '', assigned_to: '' });
+  const [filters, setFilters] = useState({
+    search: '',
+    status: searchParams.get('status') || '',
+    assigned_to: '',
+  });
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   useEffect(() => { fetchLeads(filters); }, []);
+  useEffect(() => {
+    api.get('/employees', { params: { per_page: 100 } })
+      .then(response => setTeam(response.data.data || response.data))
+      .catch(() => setTeam([]));
+  }, []);
 
   const handleSearch = () => fetchLeads(filters);
 
@@ -82,14 +93,15 @@ export const LeadList: React.FC = () => {
   return (
     <div className="w-full space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-gray-800">Leads</h1>
-          <p className="text-xs text-gray-500 mt-0.5">{leads.length} total leads</p>
+          <p className="text-sm text-gray-600 mt-1">{leads.length} leads shown</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {selectedIds.length > 0 && (
             <button
+              type="button"
               onClick={handleBulkDelete}
               className="flex items-center gap-1.5 px-4 py-2 bg-red-50 text-red-600 text-sm font-semibold rounded-lg hover:bg-red-100 transition-colors border border-red-100"
             >
@@ -100,7 +112,9 @@ export const LeadList: React.FC = () => {
           {/* View toggle */}
           <div className="flex bg-gray-100 rounded-lg p-0.5">
             <button
+              type="button"
               onClick={() => setViewMode('table')}
+              aria-pressed={viewMode === 'table'}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${viewMode === 'table' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-700'
                 }`}
             >
@@ -110,7 +124,9 @@ export const LeadList: React.FC = () => {
               Table
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('kanban')}
+              aria-pressed={viewMode === 'kanban'}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${viewMode === 'kanban' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-700'
                 }`}
             >
@@ -121,6 +137,7 @@ export const LeadList: React.FC = () => {
             </button>
           </div>
           <button
+            type="button"
             onClick={() => navigate('/leads/new')}
             className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors shadow-sm"
           >
@@ -138,6 +155,7 @@ export const LeadList: React.FC = () => {
               <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
             </svg>
             <input
+              aria-label="Search leads"
               type="text"
               placeholder="Search leads..."
               value={filters.search}
@@ -147,12 +165,24 @@ export const LeadList: React.FC = () => {
             />
           </div>
           <select
+            aria-label="Filter leads by stage"
             value={filters.status}
             onChange={(e) => setFilters({ ...filters, status: e.target.value })}
             className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 bg-white text-gray-700"
           >
             <option value="">All Stages</option>
             {statusOptions.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <select
+            aria-label="Filter leads by assignee"
+            value={filters.assigned_to}
+            onChange={(e) => setFilters({ ...filters, assigned_to: e.target.value })}
+            className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 bg-white text-gray-700"
+          >
+            <option value="">All assignees</option>
+            {team.map((person: any) => (
+              <option key={person.id} value={person.id}>{person.name}</option>
+            ))}
           </select>
           <button
             onClick={handleSearch}
@@ -169,18 +199,26 @@ export const LeadList: React.FC = () => {
         </div>
       </div>
 
+      {error && (
+        <div role="alert" className="flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between">
+          <span>Leads could not be loaded: {error}</span>
+          <button type="button" onClick={() => fetchLeads(filters)} className="min-h-10 font-semibold underline focus-visible:ring-2 focus-visible:ring-red-700">Retry</button>
+        </div>
+      )}
+
       {/* Content */}
       {viewMode === 'kanban' ? (
         <LeadKanban leads={leads} />
       ) : (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100 bg-gray-50/50">
                   <th className="px-5 py-3 text-left">
                     <input
                       type="checkbox"
+                      aria-label="Select all visible leads"
                       checked={leads.length > 0 && selectedIds.length === leads.length}
                       onChange={toggleSelectAll}
                       className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
@@ -190,7 +228,7 @@ export const LeadList: React.FC = () => {
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-5 py-3">Client</th>
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-5 py-3">Location</th>
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-5 py-3">Stage</th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-5 py-3">Budget</th>
+                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-5 py-3">Estimated value</th>
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-5 py-3">Assigned</th>
                   <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-5 py-3 text-right">Actions</th>
                 </tr>
@@ -228,14 +266,14 @@ export const LeadList: React.FC = () => {
                   </tr>
                 ) : (
                   leads.map((lead: any) => (
-                    <tr
+                <tr
                       key={lead.id}
-                      className={`hover:bg-blue-50/30 cursor-pointer transition-colors ${selectedIds.includes(lead.id) ? 'bg-blue-50/50' : ''}`}
-                      onClick={() => navigate(`/leads/${lead.id}`)}
+                  className={`hover:bg-blue-50/30 transition-colors ${selectedIds.includes(lead.id) ? 'bg-blue-50/50' : ''}`}
                     >
                       <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
+                          aria-label={`Select ${lead.company_name}`}
                           checked={selectedIds.includes(lead.id)}
                           onChange={() => toggleSelect(lead.id)}
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
@@ -264,7 +302,7 @@ export const LeadList: React.FC = () => {
                         </span>
                       </td>
                       <td className="px-5 py-3.5 text-sm text-gray-600">
-                        {lead.budget || lead.estimated_value ? '₹' + Number(lead.budget || lead.estimated_value).toLocaleString('en-IN') : '-'}
+                        {lead.estimated_value ? '₹' + Number(lead.estimated_value).toLocaleString('en-IN') : '-'}
                       </td>
                       <td className="px-5 py-3.5">
                         {lead.assigned_to ? (
@@ -280,14 +318,16 @@ export const LeadList: React.FC = () => {
                       </td>
                       <td className="px-5 py-3.5 text-right space-x-3" onClick={(e) => e.stopPropagation()}>
                         <button
-                          onClick={(e) => { e.stopPropagation(); navigate(`/leads/${lead.id}`); }}
-                          className="text-xs text-blue-600 font-semibold hover:underline"
+                          type="button"
+                          onClick={() => navigate(`/leads/${lead.id}`)}
+                          className="min-h-10 px-2 text-sm text-blue-700 font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                         >
                           View
                         </button>
                         <button
-                          onClick={(e) => { e.stopPropagation(); handleDelete(lead.id); }}
-                          className="text-xs text-red-600 font-semibold hover:underline"
+                          type="button"
+                          onClick={() => handleDelete(lead.id)}
+                          className="min-h-10 px-2 text-sm text-red-700 font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
                         >
                           Delete
                         </button>
@@ -297,6 +337,44 @@ export const LeadList: React.FC = () => {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="divide-y divide-gray-100 md:hidden">
+            {loading ? (
+              <p role="status" className="p-8 text-center text-sm text-gray-600">Loading leads…</p>
+            ) : leads.length === 0 ? (
+              <div className="p-8 text-center">
+                <p className="text-sm text-gray-700">No leads match these filters.</p>
+                <button type="button" onClick={() => navigate('/leads/new')} className="mt-3 min-h-11 rounded-lg px-3 text-sm font-semibold text-blue-800 hover:bg-blue-50">Create a lead</button>
+              </div>
+            ) : leads.map((lead: any) => (
+              <article key={lead.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${lead.company_name}`}
+                      checked={selectedIds.includes(lead.id)}
+                      onChange={() => toggleSelect(lead.id)}
+                      className="mt-1 rounded border-gray-300 text-blue-600 focus:ring-blue-600"
+                    />
+                    <div className="min-w-0">
+                      <h2 className="break-words font-semibold text-gray-900">{lead.company_name}</h2>
+                      <p className="mt-0.5 break-words text-sm text-gray-600">{lead.contact_person}{lead.email ? ` · ${lead.email}` : ''}</p>
+                    </div>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_COLORS[lead.status] || 'bg-gray-100 text-gray-700'}`}>{lead.status}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div><span className="block text-xs font-medium text-gray-600">Estimated value</span><span className="font-semibold text-gray-900">{lead.estimated_value ? '₹' + Number(lead.estimated_value).toLocaleString('en-IN') : '—'}</span></div>
+                  <div><span className="block text-xs font-medium text-gray-600">Assignee</span><span className="text-gray-800">{lead.assigned_to?.name || 'Unassigned'}</span></div>
+                </div>
+                {lead.location && <p className="text-sm text-gray-700">{lead.location}</p>}
+                <div className="flex gap-2 border-t border-gray-100 pt-2">
+                  <button type="button" onClick={() => navigate(`/leads/${lead.id}`)} className="min-h-11 rounded-md px-3 text-sm font-semibold text-blue-800 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-700">View lead</button>
+                  <button type="button" onClick={() => handleDelete(lead.id)} className="min-h-11 rounded-md px-3 text-sm font-semibold text-red-800 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-700">Delete</button>
+                </div>
+              </article>
+            ))}
           </div>
         </div>
       )}

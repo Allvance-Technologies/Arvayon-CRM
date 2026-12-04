@@ -117,7 +117,7 @@ class ExportController extends Controller
                 $lead->email,
                 $lead->phone,
                 $lead->status,
-                $lead->budget,
+                $lead->estimated_value,
                 $lead->created_at,
             ];
         }

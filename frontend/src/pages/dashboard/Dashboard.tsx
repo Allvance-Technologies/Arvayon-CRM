@@ -6,9 +6,12 @@ import { useEmployeeStore } from '../../stores/employeeStore';
 interface DashboardData {
   kpis: {
     total_leads: number;
-    revenue_won_this_month: number;
+    new_leads_this_week: number;
+    won_leads: number;
+    lead_win_rate: number;
+    payments_received_this_month: number;
     active_projects: number;
-    total_revenue: number;
+    outstanding_balance: number;
     overdue_invoices: number;
   };
   sales_funnel: Record<string, number>;
@@ -33,24 +36,37 @@ const KPICard = ({
   </div>
 );
 
-const FUNNEL_STAGES = ['New Leads', 'Contacted', 'Site Visit', 'Proposal Sent', 'Won'];
-const FUNNEL_COLORS = ['#3b82f6', '#6366f1', '#f59e0b', '#10b981', '#22c55e'];
+const FUNNEL_STAGES = [
+  'New Lead',
+  'Initial Contact',
+  'Qualification',
+  'Tech Call',
+  'Site Visit',
+  'Proposal',
+  'Won',
+  'Lost',
+];
+const FUNNEL_COLORS = ['#3b82f6', '#6366f1', '#8b5cf6', '#a855f7', '#f59e0b', '#f97316', '#22c55e', '#64748b'];
 
 export const Dashboard: React.FC = () => {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
   const { employees, fetchEmployees } = useEmployeeStore();
 
   useEffect(() => { fetchDashboard(); fetchEmployees(); }, []);
 
   const fetchDashboard = async () => {
+    setLoading(true);
+    setError(null);
     try {
       const res = await dashboardService.getDashboardData();
       setData(res.data.data);
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error);
       setData(null);
+      setError('We could not load your dashboard. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -67,7 +83,21 @@ export const Dashboard: React.FC = () => {
     );
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <div className="rounded-xl border border-gray-200 bg-white p-8 text-center" role="alert">
+        <h1 className="text-lg font-semibold text-gray-900">Dashboard unavailable</h1>
+        <p className="mt-2 text-sm text-gray-600">{error || 'Dashboard data is not available right now.'}</p>
+        <button
+          type="button"
+          onClick={fetchDashboard}
+          className="mt-4 min-h-11 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   const funnelTotal = Object.values(data.sales_funnel).reduce((a, b) => a + b, 0) || 1;
 
@@ -89,7 +119,7 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <KPICard
           title="Active Projects"
           value={String(data.kpis.active_projects)}
@@ -98,30 +128,30 @@ export const Dashboard: React.FC = () => {
           icon={<svg viewBox="0 0 24 24" fill="currentColor" className="w-10 h-10"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></svg>}
         />
         <KPICard
-          title="Revenue This Month"
-          value={fmtINR(data.kpis.revenue_won_this_month)}
-          subtitle="Won this month"
+          title="Payments Received"
+          value={fmtINR(data.kpis.payments_received_this_month)}
+          subtitle="This calendar month"
           color="bg-gradient-to-br from-green-500 to-emerald-600"
           icon={<svg viewBox="0 0 24 24" fill="currentColor" className="w-10 h-10"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.41 16.09V20h-2v-1.93c-1.71-.36-3-1.5-3.12-3.12h1.83c.1.86.91 1.51 2.31 1.51 1.54 0 2.18-.77 2.18-1.59 0-.83-.44-1.61-2.67-2.14-2.48-.6-3.77-1.74-3.77-3.46 0-1.54 1.25-2.65 2.97-3.01V5h2v1.94c1.67.43 2.79 1.69 2.85 3.06h-1.83c-.07-.86-.87-1.52-2.16-1.52-1.4 0-1.9.74-1.9 1.37 0 .82.5 1.22 2.6 1.75 2.1.53 3.84 1.49 3.84 3.44 0 1.58-1.09 2.8-3.14 3.05z" /></svg>}
         />
         <KPICard
-          title="Outstanding Payments"
-          value={fmtINR(data.kpis.total_revenue)}
-          subtitle="Total outstanding"
+          title="Outstanding Balance"
+          value={fmtINR(data.kpis.outstanding_balance)}
+          subtitle="Unpaid invoice balances"
           color="bg-gradient-to-br from-orange-500 to-red-500"
           icon={<svg viewBox="0 0 24 24" fill="currentColor" className="w-10 h-10"><path d="M20 4H4c-1.11 0-2 .89-2 2v12c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z" /></svg>}
         />
         <KPICard
-          title="New Leads This Week"
-          value={String(data.kpis.total_leads)}
-          subtitle="Total leads"
+          title="New Leads · 7 Days"
+          value={String(data.kpis.new_leads_this_week)}
+          subtitle={`${data.kpis.total_leads} leads in total`}
           color="bg-gradient-to-br from-violet-500 to-purple-700"
           icon={<svg viewBox="0 0 24 24" fill="currentColor" className="w-10 h-10"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" /></svg>}
         />
         <KPICard
-          title="Conversion Rate"
-          value={Math.round((data.kpis.active_projects / (data.kpis.total_leads || 1)) * 100) + '%'}
-          subtitle="Lead to project"
+          title="Lead Win Rate"
+          value={`${data.kpis.lead_win_rate}%`}
+          subtitle={`${data.kpis.won_leads} won of ${data.kpis.total_leads} total`}
           color="bg-gradient-to-br from-cyan-500 to-teal-600"
           icon={<svg viewBox="0 0 24 24" fill="currentColor" className="w-10 h-10"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z" /></svg>}
         />
@@ -136,10 +166,11 @@ export const Dashboard: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
             {employees.slice(0, 6).map(emp => (
-              <div
+              <button
+                type="button"
                 key={emp.id}
                 onClick={() => navigate(`/employees/${emp.id}`)}
-                className="flex flex-col items-center gap-2 p-3 rounded-xl border border-gray-100 hover:border-blue-200 hover:bg-blue-50/50 cursor-pointer transition-all group"
+                className="group flex min-w-0 flex-col items-center gap-2 rounded-xl border border-gray-100 p-3 text-center transition-all hover:border-blue-200 hover:bg-blue-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               >
                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-indigo-200 border-2 border-white shadow-sm flex items-center justify-center text-blue-700 font-bold text-sm">
                   {emp.name.charAt(0)}
@@ -148,18 +179,19 @@ export const Dashboard: React.FC = () => {
                   <p className="text-xs font-semibold text-gray-800 group-hover:text-blue-600 truncate">{emp.name.split(' ')[0]}</p>
                   <p className="text-[10px] text-gray-400 truncate">{emp.employee_profile?.designation ?? emp.role}</p>
                 </div>
-                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${emp.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${emp.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600'
                   }`}>{emp.is_active ? 'Active' : 'Inactive'}</span>
-              </div>
+              </button>
             ))}
             {employees.length > 6 && (
-              <div
+              <button
+                type="button"
                 onClick={() => navigate('/employees')}
-                className="flex flex-col items-center justify-center gap-1 p-3 rounded-xl border border-dashed border-gray-200 hover:border-blue-300 cursor-pointer transition-all text-gray-400 hover:text-blue-600"
+                className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-gray-200 p-3 text-gray-500 transition-all hover:border-blue-300 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               >
                 <span className="text-xl font-bold">+{employees.length - 6}</span>
-                <span className="text-[10px] font-medium">more</span>
-              </div>
+                <span className="text-xs font-medium">more</span>
+              </button>
             )}
           </div>
         </div>
@@ -180,43 +212,27 @@ export const Dashboard: React.FC = () => {
             </button>
           </div>
 
-          {/* Funnel arrow stages */}
-          <div className="flex items-stretch gap-0.5 mb-5 h-10">
-            {FUNNEL_STAGES.map((s, i) => {
-              const count = data.sales_funnel[s] || 0;
-              return (
-                <div
-                  key={s}
-                  className="funnel-stage flex-1 flex items-center justify-center text-white cursor-pointer hover:opacity-90 transition-opacity"
-                  style={{ background: FUNNEL_COLORS[i], fontSize: 11 }}
-                  title={`${s}: ${count}`}
-                >
-                  {s.split(' ')[0]}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Stage counts */}
-          <div className="space-y-2">
+          <div className="space-y-3">
             {FUNNEL_STAGES.map((s, i) => {
               const count = data.sales_funnel[s] || 0;
               const pct = Math.round((count / funnelTotal) * 100);
               return (
-                <div key={s} className="flex items-center gap-3">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    style={{ background: FUNNEL_COLORS[i] }}
-                  />
-                  <span className="text-xs text-gray-600 flex-1">{s}</span>
-                  <div className="flex-1 bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                <button
+                  type="button"
+                  key={s}
+                  onClick={() => navigate(`/leads?status=${encodeURIComponent(s)}`)}
+                  aria-label={`View ${count} leads in ${s}`}
+                  className="group flex w-full items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  <span className="min-w-32 flex-1 text-sm text-gray-700 group-hover:text-blue-700">{s}</span>
+                  <div className="h-2 flex-[2] overflow-hidden rounded-full bg-gray-100">
                     <div
                       className="h-full rounded-full transition-all duration-700"
                       style={{ width: `${pct}%`, background: FUNNEL_COLORS[i] }}
                     />
                   </div>
-                  <span className="text-xs font-bold text-gray-700 w-5 text-right">{count}</span>
-                </div>
+                  <span className="w-8 text-right text-sm font-semibold text-gray-800">{count}</span>
+                </button>
               );
             })}
           </div>
@@ -236,22 +252,26 @@ export const Dashboard: React.FC = () => {
           <div className="space-y-4">
             {data.project_progress.map((p: any) => {
               const pct = p.progress || 0;
-              const color = pct >= 80 ? '#22c55e' : pct >= 50 ? '#f59e0b' : '#ef4444';
+              const color = p.status === 'Completed' ? '#16a34a' : p.status === 'On Hold' ? '#d97706' : '#2563eb';
               return (
-                <div key={p.id} className="group cursor-pointer" onClick={() => navigate(`/projects/${p.id}`)}>
+                <button
+                  type="button"
+                  key={p.id}
+                  className="group block w-full rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                  onClick={() => navigate(`/projects/${p.id}`)}
+                >
                   <div className="flex justify-between items-center mb-1">
                     <div>
-                      <p className="text-xs font-semibold text-gray-800 group-hover:text-blue-600 transition-colors">{p.name}</p>
-                      <p className="text-[10px] text-gray-400">{p.client || 'Client'}</p>
+                      <p className="text-sm font-semibold text-gray-800 group-hover:text-blue-600 transition-colors">{p.name}</p>
+                      <p className="text-xs text-gray-500">{p.client || 'Client'}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <span
-                        className="text-[10px] font-bold px-1.5 py-0.5 rounded"
-                        style={{ background: color + '20', color }}
+                        className="rounded bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700"
                       >
                         {p.status || 'In Progress'}
                       </span>
-                      <span className="text-xs font-bold text-gray-600">{pct}%</span>
+                      <span className="text-sm font-semibold text-gray-700">{pct}%</span>
                     </div>
                   </div>
                   <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
@@ -260,7 +280,7 @@ export const Dashboard: React.FC = () => {
                       style={{ width: `${pct}%`, background: color }}
                     />
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -274,11 +294,11 @@ export const Dashboard: React.FC = () => {
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
           <div className="flex items-center gap-2 mb-4">
             <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-            <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wide">Upcoming Tasks</h2>
+            <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wide">My Upcoming Tasks</h2>
           </div>
           <div className="space-y-3">
             {data.upcoming_tasks.length === 0 ? (
-              <p className="text-xs text-gray-400 italic">No upcoming tasks</p>
+              <p className="text-sm text-gray-500">No upcoming tasks assigned to you.</p>
             ) : (
               data.upcoming_tasks.map((t: any) => {
                 const priorityColor: Record<string, string> = {
@@ -287,10 +307,11 @@ export const Dashboard: React.FC = () => {
                   Low: 'bg-green-100 text-green-700',
                 };
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={t.id}
-                    className="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors"
-                    onClick={() => navigate('/tasks')}
+                    className="flex w-full items-start gap-3 rounded-lg p-3 text-left transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    onClick={() => navigate(`/tasks/${t.id}/edit`)}
                   >
                     <div className="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0 mt-0.5">
                       <svg viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-blue-500">
@@ -298,17 +319,17 @@ export const Dashboard: React.FC = () => {
                       </svg>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-gray-700 truncate">{t.title}</p>
-                      <p className="text-[10px] text-gray-400 mt-0.5">
+                      <p className="text-sm font-semibold text-gray-800 truncate">{t.title}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">
                         {t.project?.name} • {new Date(t.due_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
                       </p>
                     </div>
                     {t.priority && (
-                      <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${priorityColor[t.priority] || 'bg-gray-100 text-gray-500'}`}>
+                      <span className={`text-xs font-semibold px-2 py-1 rounded ${priorityColor[t.priority] || 'bg-gray-100 text-gray-600'}`}>
                         {t.priority}
                       </span>
                     )}
-                  </div>
+                  </button>
                 );
               })
             )}
@@ -373,22 +394,23 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* High score leads */}
-          <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">🎯 Hot Leads</p>
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Hot Leads</p>
           <div className="space-y-2 mb-4">
             {data.ai_insights.high_score_leads.slice(0, 2).map((l: any) => (
-              <div
+              <button
+                type="button"
                 key={l.id}
-                className="flex items-center justify-between p-2.5 rounded-lg bg-green-50 border border-green-100 cursor-pointer hover:bg-green-100 transition-colors"
+                className="flex w-full items-center justify-between rounded-lg border border-green-100 bg-green-50 p-3 text-left transition-colors hover:bg-green-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                 onClick={() => navigate(`/leads/${l.id}`)}
               >
                 <div>
-                  <p className="text-xs font-semibold text-gray-700">{l.company_name}</p>
-                  <p className="text-[10px] text-gray-400">{l.contact_person}</p>
+                  <p className="text-sm font-semibold text-gray-800">{l.company_name}</p>
+                  <p className="text-xs text-gray-600">{l.contact_person}</p>
                 </div>
                 <div className="w-9 h-9 rounded-full bg-green-500 flex items-center justify-center">
                   <span className="text-white text-xs font-bold">{l.ai_score}</span>
                 </div>
-              </div>
+              </button>
             ))}
             {data.ai_insights.high_score_leads.length === 0 && (
               <p className="text-xs text-gray-400 italic">No high-score leads yet</p>
@@ -396,25 +418,26 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* At risk projects */}
-          <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">⚠️ At Risk</p>
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">At-Risk Projects</p>
           <div className="space-y-2">
             {data.ai_insights.at_risk_projects.slice(0, 2).map((p: any) => (
-              <div
+              <button
+                type="button"
                 key={p.id}
-                className="flex items-center justify-between p-2.5 rounded-lg bg-red-50 border border-red-100 cursor-pointer hover:bg-red-100 transition-colors"
+                className="flex w-full items-center justify-between rounded-lg border border-red-100 bg-red-50 p-3 text-left transition-colors hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                 onClick={() => navigate(`/projects/${p.id}`)}
               >
                 <div>
-                  <p className="text-xs font-semibold text-gray-700">{p.name}</p>
-                  <p className="text-[10px] text-gray-400">{p.ai_delay_warning}</p>
+                  <p className="text-sm font-semibold text-gray-800">{p.name}</p>
+                  <p className="text-xs text-gray-600">{p.ai_delay_warning}</p>
                 </div>
                 <span
-                  className={`text-[9px] font-bold px-2 py-1 rounded ${p.ai_delay_risk === 'High' ? 'bg-red-500 text-white' : 'bg-yellow-400 text-yellow-900'
+                  className={`text-xs font-semibold px-2 py-1 rounded ${p.ai_delay_risk === 'High' ? 'bg-red-600 text-white' : 'bg-amber-200 text-amber-900'
                     }`}
                 >
                   {p.ai_delay_risk}
                 </span>
-              </div>
+              </button>
             ))}
             {data.ai_insights.at_risk_projects.length === 0 && (
               <p className="text-xs text-gray-400 italic">All projects on track</p>

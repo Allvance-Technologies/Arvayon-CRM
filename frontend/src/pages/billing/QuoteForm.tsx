@@ -101,8 +101,8 @@ export default function QuoteForm() {
                     setItems([{
                         description: `Services for ${lead.company_name}`,
                         quantity: 1,
-                        unit_price: Number(lead.budget || lead.estimated_value || 0),
-                        total: Number(lead.budget || lead.estimated_value || 0)
+                        unit_price: Number(lead.estimated_value || 0),
+                        total: Number(lead.estimated_value || 0)
                     }]);
                     if (lead.notes) {
                         setValue('notes', `Lead Notes: ${lead.notes}`);

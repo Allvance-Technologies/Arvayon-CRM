@@ -21,6 +21,10 @@ class InvoiceResource extends JsonResource
             'project' => $this->project ? [
                 'id' => $this->project->id,
                 'name' => $this->project->name,
+                'client' => $this->project->client ? [
+                    'id' => $this->project->client->id,
+                    'company_name' => $this->project->client->company_name,
+                ] : null,
             ] : null,
             'payments' => PaymentResource::collection($this->whenLoaded('payments')),
             'total_paid' => $this->payments->sum('amount'),

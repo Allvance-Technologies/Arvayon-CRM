@@ -6,9 +6,7 @@ import { z } from 'zod';
 import api from '../../services/api';
 
 const invoiceSchema = z.object({
-    client_id: z.number().optional().nullable().or(z.string().transform(v => v ? Number(v) : null)),
-    project_id: z.number().optional().nullable().or(z.string().transform(v => v ? Number(v) : null)),
-    lead_id: z.number().optional().nullable().or(z.string().transform(v => v ? Number(v) : null)),
+    project_id: z.number().min(1, 'Select a project').or(z.string().min(1, 'Select a project').transform(Number)),
     issue_date: z.string().min(1, 'Issue date is required'),
     due_date: z.string().min(1, 'Due date is required'),
     amount: z.number().min(1, 'Amount must be positive').or(z.string().transform(Number)),
@@ -26,16 +24,30 @@ const STATUS_INFO: Record<string, { color: string; desc: string }> = {
     Cancelled: { color: '#f97316', desc: 'Invoice cancelled' },
 };
 
-const Field = ({ label, required, error, hint, children }: { label: string; required?: boolean; error?: string; hint?: string; children: React.ReactNode }) => (
-    <div>
-        <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
-            {label}{required && <span className="text-red-500 ml-0.5">*</span>}
-        </label>
-        {children}
-        {hint && !error && <p className="text-xs text-gray-400 mt-1">{hint}</p>}
-        {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
-    </div>
-);
+const Field = ({ label, required, error, hint, children }: { label: string; required?: boolean; error?: string; hint?: string; children: React.ReactNode }) => {
+    const id = React.useId();
+    const hasControl = React.isValidElement(children) && ['input', 'select', 'textarea'].includes(String(children.type));
+    const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+    const control = hasControl
+        ? React.cloneElement(children as React.ReactElement<any>, {
+            id,
+            required: required || undefined,
+            'aria-invalid': error ? true : undefined,
+            'aria-describedby': describedBy,
+        })
+        : children;
+
+    return (
+        <div>
+            <label htmlFor={hasControl ? id : undefined} className="mb-1.5 block text-sm font-medium text-gray-800">
+                {label}{required && <span className="ml-1 text-red-700">*</span>}
+            </label>
+            {control}
+            {hint && !error && <p id={`${id}-hint`} className="mt-1 text-sm text-gray-600">{hint}</p>}
+            {error && <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-red-700">{error}</p>}
+        </div>
+    );
+};
 
 const inputCls = (hasError?: boolean) =>
     `w-full px-3 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 transition-all ${hasError ? 'border-red-300 focus:ring-red-500/20 focus:border-red-400' : 'border-gray-200 focus:ring-blue-500/20 focus:border-blue-400'
@@ -51,6 +63,8 @@ export default function InvoiceForm() {
     const [submitLoading, setSubmitLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [selectedStatus, setSelectedStatus] = useState('Draft');
+    const [projects, setProjects] = useState<any[]>([]);
+    const [projectsLoading, setProjectsLoading] = useState(true);
 
     const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<InvoiceFormData>({
         resolver: zodResolver(invoiceSchema),
@@ -58,7 +72,6 @@ export default function InvoiceForm() {
             status: 'Draft', 
             issue_date: new Date().toISOString().split('T')[0],
             due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            lead_id: leadId ? Number(leadId) : null
         },
     });
 
@@ -68,15 +81,20 @@ export default function InvoiceForm() {
     const grandTotal = (Number(watchedAmount) || 0) + (Number(watchedTax) || 0);
 
     useEffect(() => {
+        api.get('/projects')
+            .then(response => setProjects(response.data.data || response.data))
+            .catch(() => setError('Projects could not be loaded. Refresh and try again.'))
+            .finally(() => setProjectsLoading(false));
+    }, []);
+
+    useEffect(() => {
         if (isEditing && id) {
             setLoading(true);
             api.get(`/invoices/${id}`)
                 .then((res: any) => {
                     const d = res.data.data || res.data;
                     reset({
-                        client_id: d.client_id,
                         project_id: d.project_id,
-                        lead_id: d.lead_id,
                         issue_date: d.issue_date,
                         due_date: d.due_date,
                         amount: parseFloat(d.amount),
@@ -93,7 +111,8 @@ export default function InvoiceForm() {
             api.get(`/leads/${leadId}`)
                 .then(res => {
                     const lead = res.data.data || res.data;
-                    setValue('amount', Number(lead.budget || lead.estimated_value || 0));
+                    setValue('amount', Number(lead.estimated_value || 0));
+                    if (lead.project?.id) setValue('project_id', lead.project.id);
                     setValue('notes', `Generated from Lead: ${lead.company_name}. Call logs: ${lead.first_call || ''}`);
                 })
                 .catch(console.error)
@@ -140,7 +159,7 @@ export default function InvoiceForm() {
             </div>
 
             {error && (
-                <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
+                <div role="alert" className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800">
                     <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 flex-shrink-0 text-red-400"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" /></svg>
                     {error}
                 </div>
@@ -156,11 +175,15 @@ export default function InvoiceForm() {
                         Invoice Information
                     </h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <Field label="Client ID" required hint="Numeric client record ID" error={errors.client_id?.message}>
-                            <input {...register('client_id')} type="number" placeholder="e.g. 4" className={inputCls(!!errors.client_id)} />
-                        </Field>
-                        <Field label="Project ID" required hint="Numeric project record ID" error={errors.project_id?.message}>
-                            <input {...register('project_id')} type="number" placeholder="e.g. 2" className={inputCls(!!errors.project_id)} />
+                        <Field label="Project" required error={errors.project_id?.message}>
+                            <select {...register('project_id')} disabled={projectsLoading} className={inputCls(!!errors.project_id)}>
+                                <option value="">{projectsLoading ? 'Loading projects…' : 'Select a project'}</option>
+                                {projects.map((project: any) => (
+                                    <option key={project.id} value={project.id}>
+                                        {project.name}{project.client?.company_name ? ` — ${project.client.company_name}` : ''}
+                                    </option>
+                                ))}
+                            </select>
                         </Field>
                         <Field label="Issue Date" required error={errors.issue_date?.message}>
                             <input {...register('issue_date')} type="date" className={inputCls(!!errors.issue_date)} />

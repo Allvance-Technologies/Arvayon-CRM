@@ -13,25 +13,37 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(({
   className = '',
   ...props
 }, ref) => {
+  const generatedId = React.useId();
+  const inputId = props.id || generatedId;
+  const errorId = `${inputId}-error`;
+  const helperId = `${inputId}-help`;
+  const describedBy = [
+    props['aria-describedby'],
+    error ? errorId : helperText ? helperId : undefined,
+  ].filter(Boolean).join(' ') || undefined;
+
   return (
     <div className="w-full">
       {label && (
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor={inputId} className="block text-sm font-medium text-gray-800 mb-1">
           {label}
-          {props.required && <span className="text-red-500 ml-1">*</span>}
+          {props.required && <span className="text-red-700 ml-1">*</span>}
         </label>
       )}
       <input
+        {...props}
         ref={ref}
+        id={inputId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
         className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${error ? 'border-red-500' : 'border-gray-300'
           } ${className}`}
-        {...props}
       />
       {error && (
-        <p className="mt-1 text-sm text-red-600">{error}</p>
+        <p id={errorId} role="alert" className="mt-1 text-sm text-red-700">{error}</p>
       )}
       {helperText && !error && (
-        <p className="mt-1 text-sm text-gray-500">{helperText}</p>
+        <p id={helperId} className="mt-1 text-sm text-gray-600">{helperText}</p>
       )}
     </div>
   );

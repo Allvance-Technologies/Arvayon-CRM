@@ -34,8 +34,6 @@ class ProjectController extends Controller
 
     public function store(Request $request)
     {
-        \Log::info('Project Store Payload:', $request->all());
-        
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'client_id' => 'required|exists:clients,id',
